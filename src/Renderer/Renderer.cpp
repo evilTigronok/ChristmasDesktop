@@ -1,0 +1,417 @@
+#include "Renderer.h"
+#include "../Core/Persistence.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+Renderer::Renderer()
+{
+}
+
+Renderer::~Renderer()
+{
+    SaveState();
+
+    delete[] pixels_;
+    pixels_ = nullptr;
+}
+
+bool Renderer::Initialize(
+    int width,
+    int height)
+{
+    width_ = width;
+    height_ = height;
+
+    const std::size_t size =
+        static_cast<std::size_t>(width_) *
+        static_cast<std::size_t>(height_) *
+        4u;
+
+    delete[] pixels_;
+
+    pixels_ = new std::uint8_t[size];
+    std::memset(pixels_, 0, size);
+
+    const int initialSnowAmount =
+        std::clamp(settings_.snowAmount, 0, 500);
+
+    snowSystem_.Initialize(
+        width_,
+        height_,
+        initialSnowAmount
+    );
+
+    appliedSnowAmount_ = initialSnowAmount;
+
+    snowSurfaceSystem_.Initialize(
+        width_,
+        height_
+    );
+
+    garlandSystem_.Initialize(
+        width_,
+        height_
+    );
+
+    characterSystem_.Initialize(
+        width_,
+        height_
+    );
+
+    if (settings_.garlandCreated)
+    {
+        garlandSystem_.DeserializePath(
+            pendingGarlandPath_
+        );
+    }
+    else
+    {
+        garlandSystem_.ClearPath();
+    }
+
+    if (!pendingCharacterPixels_.empty())
+    {
+        characterSystem_.SetPixels(
+            pendingCharacterPixels_
+        );
+
+        settings_.characterCreated =
+            characterSystem_.HasCharacter();
+    }
+
+    pendingGarlandPath_.clear();
+    pendingCharacterPixels_.clear();
+
+    return true;
+}
+
+void Renderer::LoadState()
+{
+    PersistedState state{};
+
+    if (!Persistence::Load(state))
+        return;
+
+    settings_ = state.settings;
+
+    pendingGarlandPath_ = state.garlandPath;
+    pendingCharacterPixels_ = state.characterPixels;
+
+    if (!pendingCharacterPixels_.empty())
+    {
+        characterSystem_.SetPixels(
+            pendingCharacterPixels_
+        );
+
+        settings_.characterCreated =
+            characterSystem_.HasCharacter();
+    }
+}
+
+void Renderer::SaveState()
+{
+    PersistedState state{};
+
+    state.settings = settings_;
+    state.garlandPath = garlandSystem_.SerializePath();
+    state.characterPixels = characterSystem_.GetPixels();
+
+    Persistence::Save(state);
+}
+
+void Renderer::UpdateCursor(
+    int x,
+    int y,
+    float speed)
+{
+    cursorX_ = x;
+    cursorY_ = y;
+    cursorSpeed_ = speed;
+}
+
+void Renderer::BeginGarlandPlacement()
+{
+    garlandSystem_.BeginPlacement();
+    garlandPlacementWasActive_ = true;
+}
+
+bool Renderer::IsGarlandPlacementActive() const
+{
+    return garlandSystem_.IsPlacementActive();
+}
+
+void Renderer::ClearGarland()
+{
+    garlandSystem_.ClearPath();
+    settings_.garlandCreated = false;
+    SaveState();
+}
+
+void Renderer::BeginCharacterEditor()
+{
+#ifdef _WIN32
+    // CharacterEditor создаётся SettingsPanel'ом.
+    // Этот метод оставлен для совместимости API.
+#endif
+}
+
+const std::vector<std::uint8_t>&
+Renderer::GetCharacterPixels() const
+{
+    return characterSystem_.GetPixels();
+}
+
+void Renderer::SetCharacterPixels(
+    const std::vector<std::uint8_t>& pixels)
+{
+    characterSystem_.SetPixels(pixels);
+    settings_.characterCreated =
+        characterSystem_.HasCharacter();
+}
+
+bool Renderer::HasCharacterPixels() const
+{
+    return characterSystem_.HasCharacter();
+}
+
+void Renderer::SetCharacterCreated(bool created)
+{
+    settings_.characterCreated =
+        created &&
+        characterSystem_.HasCharacter();
+}
+
+void Renderer::Render(
+    float deltaTime)
+{
+    if (pixels_ == nullptr)
+        return;
+
+    const std::size_t size =
+        static_cast<std::size_t>(width_) *
+        static_cast<std::size_t>(height_) *
+        4u;
+
+    std::memset(pixels_, 0, size);
+
+    const int currentSnowAmount =
+        std::clamp(settings_.snowAmount, 0, 500);
+
+    if (currentSnowAmount != appliedSnowAmount_)
+    {
+        snowSystem_.Initialize(
+            width_,
+            height_,
+            currentSnowAmount
+        );
+
+        appliedSnowAmount_ = currentSnowAmount;
+    }
+
+    int cursorX = -1000;
+    int cursorY = -1000;
+    float cursorSpeed = 0.0f;
+
+#ifdef _WIN32
+    POINT cursorPosition{};
+
+    if (GetCursorPos(&cursorPosition))
+    {
+        cursorX = cursorPosition.x;
+        cursorY = cursorPosition.y;
+    }
+
+    static int previousCursorX = -1;
+    static int previousCursorY = -1;
+
+    if (
+        previousCursorX >= 0 &&
+        previousCursorY >= 0 &&
+        deltaTime > 0.0001f)
+    {
+        const float dx =
+            static_cast<float>(
+                cursorX - previousCursorX
+            );
+
+        const float dy =
+            static_cast<float>(
+                cursorY - previousCursorY
+            );
+
+        const float distance =
+            std::sqrt(dx * dx + dy * dy);
+
+        cursorSpeed =
+            distance / deltaTime;
+    }
+
+    previousCursorX = cursorX;
+    previousCursorY = cursorY;
+
+    if (garlandSystem_.IsPlacementActive())
+    {
+        const bool leftButtonDown =
+            (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+
+        garlandSystem_.UpdatePlacement(
+            cursorX,
+            cursorY,
+            leftButtonDown
+        );
+    }
+#endif
+
+    UpdateCursor(
+        cursorX,
+        cursorY,
+        cursorSpeed
+    );
+
+    const bool garlandActive =
+        garlandSystem_.IsPlacementActive();
+
+    if (
+        garlandPlacementWasActive_ &&
+        !garlandActive)
+    {
+        settings_.garlandCreated =
+            garlandSystem_.HasPath();
+        SaveState();
+    }
+
+    garlandPlacementWasActive_ = garlandActive;
+
+    if (
+        settings_.snowEnabled &&
+        currentSnowAmount > 0)
+    {
+        snowSystem_.Update(deltaTime);
+        snowSystem_.Render(pixels_);
+    }
+
+    if (settings_.snowGroundEnabled)
+    {
+        snowSurfaceSystem_.Update(
+            deltaTime,
+            cursorX,
+            cursorY,
+            cursorSpeed,
+            currentSnowAmount,
+            settings_.snowEnabled
+        );
+
+        snowSurfaceSystem_.Render(pixels_);
+    }
+
+    if (settings_.garlandEnabled)
+    {
+        garlandSystem_.Update(deltaTime);
+
+        garlandSystem_.Render(
+            pixels_,
+            width_,
+            height_,
+            settings_.garlandMode,
+            settings_.garlandPalette,
+            static_cast<float>(
+                std::clamp(
+                    settings_.effectOpacity,
+                    0,
+                    100
+                )
+            ) / 100.0f
+        );
+    }
+
+    if (
+        settings_.characterEnabled &&
+        settings_.characterCreated &&
+        characterSystem_.HasCharacter())
+    {
+        characterSystem_.Update(
+            deltaTime,
+            settings_.characterSpeed
+        );
+
+        characterSystem_.Render(
+            pixels_,
+            width_,
+            height_,
+            static_cast<float>(
+                std::clamp(
+                    settings_.effectOpacity,
+                    0,
+                    100
+                )
+            ) / 100.0f
+        );
+    }
+
+    const float opacity =
+        static_cast<float>(
+            std::clamp(
+                settings_.effectOpacity,
+                0,
+                100
+            )
+        ) / 100.0f;
+
+    if (opacity < 0.999f)
+    {
+        const std::size_t pixelCount =
+            static_cast<std::size_t>(width_) *
+            static_cast<std::size_t>(height_);
+
+        for (std::size_t i = 0; i < pixelCount; ++i)
+        {
+            const std::size_t alphaIndex =
+                i * 4u + 3u;
+
+            pixels_[alphaIndex] =
+                static_cast<std::uint8_t>(
+                    static_cast<float>(
+                        pixels_[alphaIndex]
+                    ) * opacity
+                );
+        }
+    }
+}
+
+void* Renderer::GetPixels() const
+{
+    return pixels_;
+}
+
+int Renderer::GetWidth() const
+{
+    return width_;
+}
+
+int Renderer::GetHeight() const
+{
+    return height_;
+}
+
+RenderSettings& Renderer::GetSettings()
+{
+    return settings_;
+}
+
+const RenderSettings& Renderer::GetSettings() const
+{
+    return settings_;
+}
+
+void Renderer::SetSettings(
+    const RenderSettings& settings)
+{
+    settings_ = settings;
+    SaveState();
+}
