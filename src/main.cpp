@@ -1,11 +1,13 @@
 #include "Platform/SettingsPanel.h"
 #include "Platform/WindowsOverlay.h"
+#include "Platform/WindowsInput.h"
+#include "Core/RenderLoop.h"
+
+#include "Platform/WindowsEventPump.h"
 #include "Renderer/Renderer.h"
 
 #include <windows.h>
 
-#include <chrono>
-#include <thread>
 
 int WINAPI wWinMain(
     HINSTANCE hInstance,
@@ -18,18 +20,19 @@ int WINAPI wWinMain(
     (void)pCmdLine;
     (void)nCmdShow;
 
-    WindowsOverlay overlay;
+    WindowsOverlay windowsOverlay;
+    IOverlay& overlay = windowsOverlay;
+
+    WindowsInput windowsInput;
+    IInput& input = windowsInput;
 
     if (!overlay.Create())
     {
         return 1;
     }
 
-    const int width =
-        GetSystemMetrics(SM_CXSCREEN);
-
-    const int height =
-        GetSystemMetrics(SM_CYSCREEN);
+    const int width = overlay.GetWidth();
+    const int height = overlay.GetHeight();
 
     Renderer renderer;
 
@@ -57,69 +60,15 @@ int WINAPI wWinMain(
 
     overlay.Show();
 
-    bool running = true;
+    WindowsEventPump eventPump;
+    RenderLoop renderLoop;
 
-    auto previousTime =
-        std::chrono::steady_clock::now();
-
-    while (running)
-    {
-        MSG message{};
-
-        while (PeekMessageW(
-            &message,
-            nullptr,
-            0,
-            0,
-            PM_REMOVE))
-        {
-            if (message.message == WM_QUIT)
-            {
-                running = false;
-                break;
-            }
-
-            TranslateMessage(
-                &message
-            );
-
-            DispatchMessageW(
-                &message
-            );
-        }
-
-        if (!running)
-            break;
-
-        const auto currentTime =
-            std::chrono::steady_clock::now();
-
-        const float deltaTime =
-            std::chrono::duration<float>(
-                currentTime -
-                previousTime
-            ).count();
-
-        previousTime =
-            currentTime;
-
-        const float clampedDeltaTime =
-            (deltaTime > 0.05f)
-            ? 0.05f
-            : deltaTime;
-
-        renderer.Render(
-            clampedDeltaTime
-        );
-
-        overlay.Render(
-            renderer.GetPixels()
-        );
-
-        std::this_thread::sleep_for(
-            std::chrono::milliseconds(16)
-        );
-    }
+    renderLoop.Run(
+        renderer,
+        overlay,
+        input,
+        eventPump
+    );
 
     renderer.SaveState();
 

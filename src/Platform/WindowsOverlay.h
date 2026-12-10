@@ -1,24 +1,30 @@
+
 #pragma once
 
 #ifdef _WIN32
 
+#include "IOverlay.h"
+
 #include <windows.h>
 
-class WindowsOverlay
+class WindowsOverlay : public IOverlay
 {
 public:
     WindowsOverlay();
-    ~WindowsOverlay();
+    ~WindowsOverlay() override;
 
-    bool Create();
+    bool Create() override;
 
-    void Show();
-    void Hide();
-    void Destroy();
+    void Show() override;
+    void Hide() override;
+    void Destroy() override;
 
-    void Render(const void* pixels);
+    void Render(const void* pixels) override;
 
     HWND GetHandle() const;
+
+    int GetWidth() const override;
+    int GetHeight() const override;
 
 private:
     static LRESULT CALLBACK WindowProc(

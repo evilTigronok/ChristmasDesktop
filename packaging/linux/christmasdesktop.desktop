@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ChristmasDesktop
+GenericName=Desktop Christmas Effects
+Comment=Snowfall and festive effects on your desktop
+Exec=ChristmasDesktop
+Icon=christmasdesktop
+Terminal=false
+StartupNotify=false
+Categories=Utility;DesktopSettings;

@@ -7,6 +7,7 @@
 #include "CharacterSystem.h"
 
 #include "../Core/Settings.h"
+#include "../Core/InputState.h"
 
 #include <cstdint>
 #include <vector>
@@ -31,6 +32,7 @@ public:
         int y,
         float speed
     );
+    void SetInputState(const InputState& state);
 
     void BeginGarlandPlacement();
     bool IsGarlandPlacementActive() const;
@@ -77,6 +79,11 @@ private:
     int cursorX_ = -1000;
     int cursorY_ = -1000;
     float cursorSpeed_ = 0.0f;
+
+    InputState inputState_{};
+
+    int previousCursorX_ = -1;
+    int previousCursorY_ = -1;
 
     bool garlandPlacementWasActive_ = false;
 

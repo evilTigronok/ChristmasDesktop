@@ -1,14 +1,15 @@
+
 #include "Persistence.h"
 
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
-#pragma comment(lib, "shell32.lib")
 #endif
 
+#include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <cstring>
 
 namespace
 {
@@ -22,6 +23,7 @@ namespace
             reinterpret_cast<const char*>(&value),
             static_cast<std::streamsize>(sizeof(T))
         );
+
         return file.good();
     }
 
@@ -32,6 +34,7 @@ namespace
             reinterpret_cast<char*>(&value),
             static_cast<std::streamsize>(sizeof(T))
         );
+
         return file.good();
     }
 
@@ -83,34 +86,87 @@ namespace
     }
 }
 
-std::wstring Persistence::GetPath()
+std::filesystem::path Persistence::GetPath()
 {
+    std::filesystem::path directory;
+
 #ifdef _WIN32
+
     wchar_t appData[MAX_PATH]{};
 
     if (SHGetFolderPathW(
-            nullptr,
-            CSIDL_APPDATA,
-            nullptr,
-            SHGFP_TYPE_CURRENT,
-            appData) == S_OK)
+        nullptr,
+        CSIDL_APPDATA,
+        nullptr,
+        SHGFP_TYPE_CURRENT,
+        appData) == S_OK)
     {
-        std::filesystem::path directory(appData);
+        directory = appData;
         directory /= L"ChristmasDesktop";
-        std::error_code error;
-        std::filesystem::create_directories(directory, error);
-        return (directory / L"state.dat").wstring();
     }
+
+#elif defined(__APPLE__)
+
+    const char* home = std::getenv("HOME");
+
+    if (home != nullptr && home[0] != '\0')
+    {
+        directory = home;
+        directory /= "Library";
+        directory /= "Application Support";
+        directory /= "ChristmasDesktop";
+    }
+
+#elif defined(__linux__)
+
+    const char* xdgDataHome =
+        std::getenv("XDG_DATA_HOME");
+
+    if (
+        xdgDataHome != nullptr &&
+        xdgDataHome[0] == '/')
+    {
+        directory = xdgDataHome;
+    }
+    else
+    {
+        const char* home = std::getenv("HOME");
+
+        if (home != nullptr && home[0] != '\0')
+        {
+            directory = home;
+            directory /= ".local";
+            directory /= "share";
+        }
+    }
+
+    if (!directory.empty())
+        directory /= "ChristmasDesktop";
+
 #endif
 
-    return L"state.dat";
+    if (directory.empty())
+        return std::filesystem::path("state.dat");
+
+    std::error_code error;
+
+    std::filesystem::create_directories(
+        directory,
+        error
+    );
+
+    if (error)
+        return std::filesystem::path("state.dat");
+
+    return directory / "state.dat";
 }
 
 bool Persistence::Save(const PersistedState& state)
 {
-    const std::wstring path = GetPath();
-    const std::filesystem::path filePath(path);
-    const std::filesystem::path tempPath = filePath.string() + ".tmp";
+    const std::filesystem::path filePath = GetPath();
+
+    std::filesystem::path tempPath = filePath;
+    tempPath += ".tmp";
 
     std::ofstream file(
         tempPath,
@@ -151,16 +207,30 @@ bool Persistence::Save(const PersistedState& state)
     }
 
     file.flush();
+
+    if (!file.good())
+        return false;
+
     file.close();
 
     std::error_code error;
-    std::filesystem::rename(tempPath, filePath, error);
+
+    std::filesystem::rename(
+        tempPath,
+        filePath,
+        error
+    );
 
     if (error)
     {
         std::filesystem::remove(filePath, error);
         error.clear();
-        std::filesystem::rename(tempPath, filePath, error);
+
+        std::filesystem::rename(
+            tempPath,
+            filePath,
+            error
+        );
     }
 
     return !error;
@@ -168,10 +238,10 @@ bool Persistence::Save(const PersistedState& state)
 
 bool Persistence::Load(PersistedState& state)
 {
-    const std::wstring path = GetPath();
+    const std::filesystem::path path = GetPath();
 
     std::ifstream file(
-        std::filesystem::path(path),
+        path,
         std::ios::binary
     );
 
@@ -213,11 +283,11 @@ bool Persistence::Load(PersistedState& state)
         return false;
     }
 
-    s.snowAmount = (s.snowAmount < 0) ? 0 : (s.snowAmount > 500 ? 500 : s.snowAmount);
-    s.effectOpacity = (s.effectOpacity < 0) ? 0 : (s.effectOpacity > 100 ? 100 : s.effectOpacity);
-    s.garlandMode = (s.garlandMode < 0) ? 0 : (s.garlandMode > 6 ? 6 : s.garlandMode);
-    s.garlandPalette = (s.garlandPalette < 0) ? 0 : (s.garlandPalette > 5 ? 5 : s.garlandPalette);
-    s.characterSpeed = (s.characterSpeed < 10) ? 10 : (s.characterSpeed > 300 ? 300 : s.characterSpeed);
+    s.snowAmount = std::clamp(s.snowAmount, 0, 500);
+    s.effectOpacity = std::clamp(s.effectOpacity, 0, 100);
+    s.garlandMode = std::clamp(s.garlandMode, 0, 6);
+    s.garlandPalette = std::clamp(s.garlandPalette, 0, 5);
+    s.characterSpeed = std::clamp(s.characterSpeed, 10, 300);
 
     return true;
 }

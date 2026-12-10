@@ -1,4 +1,32 @@
-out/
+# Visual Studio
 .vs/
 *.user
 *.suo
+*.VC.db
+*.VC.VC.opendb
+
+# CMake
+out/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Makefile
+
+# Build artifacts
+Debug/
+Release/
+x64/
+bin/
+obj/
+
+# CMake generated files
+*.cmake.user
+
+# Temporary files
+*.tmp
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

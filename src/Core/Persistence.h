@@ -1,9 +1,10 @@
+
 #pragma once
 
 #include "Settings.h"
 
 #include <cstdint>
-#include <string>
+#include <filesystem>
 #include <vector>
 
 struct PersistedState
@@ -18,5 +19,6 @@ class Persistence
 public:
     static bool Load(PersistedState& state);
     static bool Save(const PersistedState& state);
-    static std::wstring GetPath();
+
+    static std::filesystem::path GetPath();
 };

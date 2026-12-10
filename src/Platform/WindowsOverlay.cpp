@@ -485,4 +485,16 @@ WindowsOverlay::WindowProc(
     );
 }
 
+
+int WindowsOverlay::GetWidth() const
+{
+    return width_;
+}
+
+int WindowsOverlay::GetHeight() const
+{
+    return height_;
+}
+
+
 #endif
