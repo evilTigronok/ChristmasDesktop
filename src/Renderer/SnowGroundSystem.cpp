@@ -57,56 +57,6 @@ void SnowGroundSystem::Update(
 void SnowGroundSystem::Render(
     std::uint8_t* pixels)
 {
-    if (pixels == nullptr)
-        return;
-
-    for (int x = 0;
-        x < width_;
-        ++x)
-    {
-        const int snowHeight =
-            static_cast<int>(
-                snowHeight_[x]
-                );
-
-        for (int y = 0;
-            y < snowHeight;
-            ++y)
-        {
-            const int screenY =
-                height_ - 1 - y;
-
-            const float distance =
-                static_cast<float>(
-                    y
-                    ) /
-                static_cast<float>(
-                    snowHeight
-                    );
-
-            const std::uint8_t alpha =
-                static_cast<std::uint8_t>(
-                    180.0f -
-                    distance * 70.0f
-                    );
-
-            const std::size_t index =
-                (
-                    static_cast<std::size_t>(
-                        screenY
-                        ) *
-                    static_cast<std::size_t>(
-                        width_
-                        ) +
-                    static_cast<std::size_t>(
-                        x
-                        )
-                    ) * 4;
-
-            pixels[index + 0] = 245;
-            pixels[index + 1] = 248;
-            pixels[index + 2] = 255;
-            pixels[index + 3] = alpha;
-        }
-    }
+    // Static ground snow is disabled on Linux.
+    // All snow accumulation is handled by SnowSurfaceSystem.
 }
