@@ -229,11 +229,17 @@ void Renderer::Render(float deltaTime)
 
     if (settings_.snowGroundEnabled)
     {
-        if (cursorSpeed > 20.0f)
+        static int debugCounter = 0;
+
+        if (++debugCounter >= 60)
         {
-            std::cout << "Cursor speed: " << cursorSpeed
-                << " X: " << cursorX
-                << " Y: " << cursorY << std::endl;
+            debugCounter = 0;
+
+            std::cout << "Mouse: X=" << cursorX
+                << " Y=" << cursorY
+                << " Speed=" << cursorSpeed
+                << " Button=" << inputState_.leftButtonDown
+                << std::endl;
         }
         snowSurfaceSystem_.Update(
             deltaTime, cursorX, cursorY, cursorSpeed,
