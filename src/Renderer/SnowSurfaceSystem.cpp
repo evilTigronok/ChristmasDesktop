@@ -31,7 +31,7 @@ namespace
 
     constexpr float CURSOR_SHAKE_RADIUS = 65.0f;
 
-    constexpr float CURSOR_SHAKE_SPEED = 280.0f;
+    constexpr float CURSOR_SHAKE_SPEED = 100.0f;
 
     constexpr float FALLING_SNOW_GRAVITY = 520.0f;
 
@@ -1202,7 +1202,9 @@ void SnowSurfaceSystem::DrawSnowCap(
         return;
 
     const int edgeFade =
-        std::min(
+        (surface.id == 0)
+        ? 0
+        : std::min(
             SURFACE_EDGE_FADE,
             width / 2);
 
