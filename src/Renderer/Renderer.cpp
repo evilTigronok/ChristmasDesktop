@@ -7,6 +7,8 @@
 #include <limits>
 #include <new>
 
+#include <iostream>
+
 Renderer::Renderer()
 {
 }
@@ -227,6 +229,12 @@ void Renderer::Render(float deltaTime)
 
     if (settings_.snowGroundEnabled)
     {
+        if (cursorSpeed > 20.0f)
+        {
+            std::cout << "Cursor speed: " << cursorSpeed
+                << " X: " << cursorX
+                << " Y: " << cursorY << std::endl;
+        }
         snowSurfaceSystem_.Update(
             deltaTime, cursorX, cursorY, cursorSpeed,
             currentSnowAmount, settings_.snowEnabled
