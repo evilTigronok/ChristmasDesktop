@@ -98,6 +98,10 @@ if (WIN32)
         ${COMMON_SOURCES}
         ${WINDOWS_SOURCES}
     )
+    target_include_directories(ChristmasDesktop
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 
     target_link_libraries(ChristmasDesktop
         PRIVATE
@@ -133,6 +137,10 @@ elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${COMMON_SOURCES}
         ${LINUX_SOURCES}
     )
+    target_include_directories(ChristmasDesktop
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 
     target_link_libraries(ChristmasDesktop
         PRIVATE

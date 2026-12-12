@@ -71,22 +71,13 @@ private:
 private:
     void DetectSurfaces();
 
-    bool IsWindowSurfaceVisible(
-        HWND hwnd,
-        int left,
-        int right,
-        int y
-    ) const;
-
     bool IsValidSurface(
         int left,
         int right,
         int y
     ) const;
 
-    Surface* FindSurface(
-        Surface* FindSurface(SurfaceId id);
-    );
+    Surface* FindSurface(SurfaceId id);
 
     void AddSnow(
         Surface& surface,
