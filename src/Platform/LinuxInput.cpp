@@ -1,4 +1,4 @@
-
+#include <iostream>
 #include "LinuxInput.h"
 
 #ifdef __linux__
@@ -46,6 +46,20 @@ InputState LinuxInput::Poll()
 
     state.leftButtonDown =
         (mask & Button1Mask) != 0;
+
+    static int debugCounter = 0;
+
+    if (++debugCounter >= 60)
+    {
+        debugCounter = 0;
+
+        std::cout << "[LinuxInput] "
+            << "rootX=" << rootX
+            << " rootY=" << rootY
+            << " mask=" << mask
+            << " result=" << result
+            << std::endl;
+    }
 
     return state;
 }
