@@ -358,6 +358,10 @@ Display* LinuxOverlay::GetDisplay() const
 {
     return display_;
 }
+Window LinuxOverlay::GetWindow() const
+{
+    return window_;
+}
 
 void LinuxOverlay::Destroy()
 {

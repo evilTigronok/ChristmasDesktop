@@ -26,6 +26,7 @@ public:
     int GetHeight() const override;
 
     Display* GetDisplay() const;
+    Window GetWindow() const;
 
 private:
     Display* display_ = nullptr;

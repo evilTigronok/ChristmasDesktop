@@ -4,6 +4,7 @@
 #include "GarlandSystem.h"
 #include "SnowGroundSystem.h"
 #include "SnowSurfaceSystem.h"
+#include "../Platform/ISurfaceProvider.h"
 #include "CharacterSystem.h"
 
 #include "../Core/Settings.h"
@@ -33,6 +34,7 @@ public:
         float speed
     );
     void SetInputState(const InputState& state);
+    void SetSurfaceProvider(ISurfaceProvider* provider);
 
     void BeginGarlandPlacement();
     bool IsGarlandPlacementActive() const;

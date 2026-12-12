@@ -5,6 +5,7 @@
 #include "Platform/LinuxOverlay.h"
 #include "Platform/LinuxInput.h"
 #include "Platform/LinuxEventPump.h"
+#include "Platform/LinuxSurfaceProvider.h"
 
 #include <iostream>
 
@@ -18,7 +19,14 @@ int main()
         return 1;
     }
 
+    LinuxSurfaceProvider surfaceProvider(
+        overlay.GetDisplay(),
+        overlay.GetWindow()
+    );
+
     Renderer renderer;
+    renderer.SetSurfaceProvider(&surfaceProvider);
+
     renderer.LoadState();
 
     if (!renderer.Initialize(overlay.GetWidth(), overlay.GetHeight()))

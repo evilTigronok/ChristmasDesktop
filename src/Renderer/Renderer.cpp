@@ -112,6 +112,10 @@ void Renderer::SetInputState(const InputState& state)
 {
     inputState_ = state;
 }
+void Renderer::SetSurfaceProvider(ISurfaceProvider* provider)
+{
+    snowSurfaceSystem_.SetSurfaceProvider(provider);
+}
 
 void Renderer::BeginGarlandPlacement()
 {

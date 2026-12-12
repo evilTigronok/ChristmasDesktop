@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cwchar>
 #include <vector>
 
 namespace
@@ -41,8 +40,6 @@ namespace
     constexpr int MIN_SURFACE_WIDTH = 100;
 
     constexpr int MIN_SURFACE_Y = 8;
-
-    constexpr int SURFACE_SAMPLE_STEP = 8;
 }
 
 
@@ -119,13 +116,13 @@ bool SnowSurfaceSystem::IsValidSurface(
 // Find surface
 // =====================================================
 
+
 SnowSurfaceSystem::Surface*
-SnowSurfaceSystem::FindSurface(
-    HWND hwnd)
+SnowSurfaceSystem::FindSurface(SurfaceId id)
 {
     for (auto& surface : surfaces_)
     {
-        if (surface.hwnd == hwnd)
+        if (surface.id == id)
         {
             return &surface;
         }
@@ -135,510 +132,77 @@ SnowSurfaceSystem::FindSurface(
 }
 
 
-// =====================================================
-// Check whether window is really visible
-// =====================================================
-
-bool SnowSurfaceSystem::IsWindowSurfaceVisible(
-    HWND hwnd,
-    int left,
-    int right,
-    int y) const
-{
-    if (hwnd == nullptr)
-        return true;
-
-    if (!IsWindow(hwnd))
-        return false;
-
-    if (!IsWindowVisible(hwnd))
-        return false;
-
-    if (IsIconic(hwnd))
-        return false;
-
-    int totalSamples = 0;
-    int visibleSamples = 0;
-
-    for (
-        int x = left;
-        x < right;
-        x += SURFACE_SAMPLE_STEP)
-    {
-        POINT point{};
-
-        point.x = x;
-        point.y = y + 2;
-
-        if (point.y >= height_)
-            point.y = height_ - 1;
-
-        HWND hit =
-            WindowFromPoint(point);
-
-        if (hit == nullptr)
-            continue;
-
-        HWND root =
-            GetAncestor(
-                hit,
-                GA_ROOT);
-
-        ++totalSamples;
-
-        if (root == hwnd)
-        {
-            ++visibleSamples;
-        }
-    }
-
-    if (totalSamples == 0)
-        return false;
-
-    return
-        visibleSamples * 3 >=
-        totalSamples * 2;
-}
 
 
 // =====================================================
 // Detect surfaces
 // =====================================================
 
+
 void SnowSurfaceSystem::DetectSurfaces()
 {
-    /*
-        ��������� ������ �����������,
-        ����� ���� �� ������� ���
-        ������ ����������������.
-    */
-    std::vector<Surface> oldSurfaces =
-        std::move(surfaces_);
+    if (surfaceProvider_ == nullptr)
+        return;
 
+    std::vector<SurfaceInfo> detectedSurfaces;
+    surfaceProvider_->DetectSurfaces(detectedSurfaces);
+
+    std::vector<Surface> oldSurfaces = std::move(surfaces_);
     surfaces_.clear();
 
-    // =================================================
-    // Desktop surface
-    // =================================================
-
-    /*
-        ������ ������.
-
-        ������ desktop ������� ��� ������
-        ������� ������:
-
-            0 ---------------------- width
-            |
-            |
-            |
-            |
-            +---------------------- height
-
-        ��-�� ����� ������� ������ �����
-        ������������ ���������:
-
-        1. ������������ �������� �����;
-        2. ������������ ������ �����.
-
-        ��� ���� ����� ������������� ����
-        �� ����� � ������ ��������.
-
-        ������ desktop ����� ������ ���,
-        ����� �� ������������ � taskbar.
-    */
-
-    HWND taskbar =
-        FindWindowW(
-            L"Shell_TrayWnd",
-            nullptr);
-
-    bool taskbarAtBottom = false;
-
-    int taskbarTop = height_;
-
-    int taskbarLeft = 0;
-    int taskbarRight = width_;
-
-    if (
-        taskbar != nullptr &&
-        IsWindowVisible(taskbar) &&
-        !IsIconic(taskbar))
+    for (const auto& info : detectedSurfaces)
     {
-        RECT taskbarRect{};
+        if (!info.visible)
+            continue;
 
-        if (
-            GetWindowRect(
-                taskbar,
-                &taskbarRect))
+        int left = std::max(0, info.left);
+        int right = std::min(width_, info.right);
+        int y = info.y;
+
+        // Keep a small safety margin inside window frames.
+        if (info.id != 0)
         {
-            const int left =
-                static_cast<int>(
-                    taskbarRect.left);
-
-            const int right =
-                static_cast<int>(
-                    taskbarRect.right);
-
-            const int top =
-                static_cast<int>(
-                    taskbarRect.top);
-
-            const int bottom =
-                static_cast<int>(
-                    taskbarRect.bottom);
-
-            /*
-                ���������� ������ ������
-                ������ �����.
-            */
-            if (
-                bottom >= height_ - 5 &&
-                top > height_ / 2)
-            {
-                taskbarAtBottom = true;
-
-                taskbarTop = top;
-
-                taskbarLeft =
-                    std::max(
-                        0,
-                        left);
-
-                taskbarRight =
-                    std::min(
-                        width_,
-                        right);
-            }
-        }
-    }
-
-    // =================================================
-    // Desktop surface � ������ �������
-    // ���� taskbar.
-    // =================================================
-
-    if (taskbarAtBottom)
-    {
-        Surface desktop;
-
-        desktop.hwnd = nullptr;
-
-        desktop.left = 0;
-
-        desktop.right = width_;
-
-        /*
-            ���� �� ������� ����� ������
-            ������������� ���������������
-            ����� ������� �����.
-        */
-        desktop.y =
-            taskbarTop - 1;
-
-        desktop.renderLeft = static_cast<float>(desktop.left);
-        desktop.renderRight = static_cast<float>(desktop.right);
-        desktop.renderY = static_cast<float>(desktop.y);
-
-        desktop.visible = true;
-
-        if (
-            IsValidSurface(
-                desktop.left,
-                desktop.right,
-                desktop.y))
-        {
-            desktop.snow.resize(
-                static_cast<std::size_t>(
-                    desktop.right -
-                    desktop.left),
-                0.0f);
-
-            surfaces_.push_back(
-                std::move(desktop));
-        }
-    }
-    else
-    {
-        Surface desktop;
-
-        desktop.hwnd = nullptr;
-
-        desktop.left = 0;
-
-        desktop.right = width_;
-
-        desktop.y =
-            height_ - 1;
-
-        desktop.renderLeft = static_cast<float>(desktop.left);
-        desktop.renderRight = static_cast<float>(desktop.right);
-        desktop.renderY = static_cast<float>(desktop.y);
-
-        desktop.visible = true;
-
-        if (
-            IsValidSurface(
-                desktop.left,
-                desktop.right,
-                desktop.y))
-        {
-            desktop.snow.resize(
-                static_cast<std::size_t>(
-                    width_),
-                0.0f);
-
-            surfaces_.push_back(
-                std::move(desktop));
-        }
-    }
-
-    // =================================================
-    // Windows
-    // =================================================
-
-    EnumWindows(
-        [](HWND hwnd, LPARAM parameter)
-        -> BOOL
-        {
-            auto* system =
-                reinterpret_cast<
-                SnowSurfaceSystem*
-                >(parameter);
-
-            if (!IsWindowVisible(hwnd))
-                return TRUE;
-
-            if (IsIconic(hwnd))
-                return TRUE;
-
-            wchar_t className[256]{};
-
-            GetClassNameW(
-                hwnd,
-                className,
-                256);
-
-            /*
-                �� ������������� ����
-                ���������� ��� �����������.
-            */
-            if (
-                wcscmp(
-                    className,
-                    L"ChristmasDesktopLayeredOverlay"
-                ) == 0)
-            {
-                return TRUE;
-            }
-
-            if (
-                wcscmp(
-                    className,
-                    L"ChristmasDesktopSettingsHost"
-                ) == 0)
-            {
-                return TRUE;
-            }
-
-            if (
-                wcscmp(
-                    className,
-                    L"ChristmasDesktopSettingsPanel"
-                ) == 0)
-            {
-                return TRUE;
-            }
-
-            /*
-                ������ ����� ��������������
-                ��������.
-            */
-            if (
-                wcscmp(
-                    className,
-                    L"Shell_TrayWnd"
-                ) == 0)
-            {
-                return TRUE;
-            }
-
-            RECT rect{};
-
-            if (!GetWindowRect(
-                hwnd,
-                &rect))
-            {
-                return TRUE;
-            }
-
-            int left =
-                static_cast<int>(
-                    rect.left);
-
-            int right =
-                static_cast<int>(
-                    rect.right);
-
-            int top =
-                static_cast<int>(
-                    rect.top);
-
-            /*
-                �� ��������� �����������
-                ���� ������� ������� ������.
-            */
-            if (top <= MIN_SURFACE_Y)
-            {
-                return TRUE;
-            }
-
-            left =
-                std::max(
-                    0,
-                    left);
-
-            right =
-                std::min(
-                    system->width_,
-                    right);
-
-            top =
-                std::max(
-                    MIN_SURFACE_Y,
-                    top);
-
-            // Do not let the snow visually reach the outer frame.
             left += SURFACE_EDGE_MARGIN;
             right -= SURFACE_EDGE_MARGIN;
+        }
 
-            if (
-                !system->IsValidSurface(
-                    left,
-                    right,
-                    top))
-            {
-                return TRUE;
-            }
+        if (!IsValidSurface(left, right, y))
+            continue;
 
-            /*
-                �� ������ �����������,
-                ���� ��� ����������
-                ������� ������ �����.
-            */
-            if (
-                !system->IsWindowSurfaceVisible(
-                    hwnd,
-                    left,
-                    right,
-                    top))
-            {
-                return TRUE;
-            }
-
-            SnowSurfaceSystem::Surface surface;
-
-            surface.hwnd = hwnd;
-
-            surface.left = left;
-
-            surface.right = right;
-
-            surface.y = top;
-
-            surface.renderLeft = static_cast<float>(surface.left);
-            surface.renderRight = static_cast<float>(surface.right);
-            surface.renderY = static_cast<float>(surface.y);
-
-            surface.visible = true;
-            surface.stationaryTimer = 0.0f;
-
-            surface.snow.resize(
-                static_cast<std::size_t>(
-                    right - left),
-                0.0f);
-
-            system->surfaces_.push_back(
-                std::move(surface));
-
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(
-            this));
-
-    // =================================================
-    // Taskbar
-    // =================================================
-
-    if (
-        taskbarAtBottom &&
-        taskbar != nullptr)
-    {
         Surface surface;
 
-        surface.hwnd =
-            taskbar;
+        surface.id = info.id;
+        surface.left = left;
+        surface.right = right;
+        surface.y = y;
 
-        surface.left =
-            taskbarLeft;
+        surface.renderLeft = static_cast<float>(left);
+        surface.renderRight = static_cast<float>(right);
+        surface.renderY = static_cast<float>(y);
 
-        surface.right =
-            taskbarRight;
-
-        surface.y =
-            taskbarTop;
-
-        surface.renderLeft = static_cast<float>(surface.left);
-        surface.renderRight = static_cast<float>(surface.right);
-        surface.renderY = static_cast<float>(surface.y);
-
-        surface.visible =
-            true;
-
+        surface.visible = true;
         surface.stationaryTimer = 0.0f;
 
-        if (
-            IsValidSurface(
-                surface.left,
-                surface.right,
-                surface.y))
-        {
-            surface.snow.resize(
-                static_cast<std::size_t>(
-                    surface.right -
-                    surface.left),
-                0.0f);
+        surface.snow.resize(
+            static_cast<std::size_t>(right - left),
+            0.0f
+        );
 
-            surfaces_.push_back(
-                std::move(surface));
-        }
+        surfaces_.push_back(std::move(surface));
     }
 
-    // =================================================
-    // Restore previous visual position
-    // =================================================
-
-    for (auto& newSurface :
-        surfaces_)
+    // Restore previous visual position and accumulated snow.
+    for (auto& newSurface : surfaces_)
     {
-        for (const auto& oldSurface :
-            oldSurfaces)
+        for (const auto& oldSurface : oldSurfaces)
         {
-            if (newSurface.hwnd != oldSurface.hwnd)
+            if (newSurface.id != oldSurface.id)
                 continue;
 
-            // Keep the old rendered position.
-            // The target position is reached gradually in Update().
-            newSurface.renderLeft =
-                oldSurface.renderLeft;
+            newSurface.renderLeft = oldSurface.renderLeft;
+            newSurface.renderRight = oldSurface.renderRight;
+            newSurface.renderY = oldSurface.renderY;
 
-            newSurface.renderRight =
-                oldSurface.renderRight;
-
-            newSurface.renderY =
-                oldSurface.renderY;
-
-            // If the window moved/resized, the one-second
-            // settling timer starts over.
             const bool surfaceMoved =
                 newSurface.left != oldSurface.left ||
                 newSurface.right != oldSurface.right ||
@@ -648,41 +212,29 @@ void SnowSurfaceSystem::DetectSurfaces()
             {
                 newSurface.stationaryTimer = 0.0f;
 
-                // The old snow does not follow the window.
-                Surface released =
-                    oldSurface;
+                Surface released = oldSurface;
+                ReleaseSurfaceSnow(released);
 
-                ReleaseSurfaceSnow(
-                    released);
-
-                // The new position starts clean.
                 std::fill(
                     newSurface.snow.begin(),
                     newSurface.snow.end(),
-                    0.0f);
+                    0.0f
+                );
 
                 break;
             }
 
-            // Same position: preserve the snow and its
-            // accumulated stationary time.
             newSurface.stationaryTimer =
                 oldSurface.stationaryTimer;
 
             const int newWidth =
-                static_cast<int>(
-                    newSurface.snow.size());
+                static_cast<int>(newSurface.snow.size());
 
             const int oldWidth =
-                static_cast<int>(
-                    oldSurface.snow.size());
+                static_cast<int>(oldSurface.snow.size());
 
-            if (
-                newWidth <= 0 ||
-                oldWidth <= 0)
-            {
+            if (newWidth <= 0 || oldWidth <= 0)
                 break;
-            }
 
             for (int x = 0; x < newWidth; ++x)
             {
@@ -693,53 +245,44 @@ void SnowSurfaceSystem::DetectSurfaces()
                     const float t =
                         static_cast<float>(x) /
                         static_cast<float>(
-                            std::max(
-                                1,
-                                newWidth - 1));
+                            std::max(1, newWidth - 1)
+                            );
 
-                    oldIndex =
-                        static_cast<int>(
-                            std::round(
-                                t *
-                                static_cast<float>(
-                                    oldWidth - 1)));
+                    oldIndex = static_cast<int>(
+                        std::round(
+                            t * static_cast<float>(oldWidth - 1)
+                        )
+                        );
                 }
 
-                oldIndex =
-                    std::clamp(
-                        oldIndex,
-                        0,
-                        oldWidth - 1);
+                oldIndex = std::clamp(
+                    oldIndex,
+                    0,
+                    oldWidth - 1
+                );
 
                 newSurface.snow[
-                    static_cast<std::size_t>(x)] =
-                    oldSurface.snow[
-                        static_cast<std::size_t>(
-                            oldIndex)];
+                    static_cast<std::size_t>(x)
+                ] = oldSurface.snow[
+                    static_cast<std::size_t>(oldIndex)
+                ];
             }
 
             break;
         }
     }
 
-    // =================================================
-    // Surfaces that disappeared
-    // =================================================
-
-    for (const auto& oldSurface :
-        oldSurfaces)
+    // Release snow from surfaces that disappeared.
+    for (const auto& oldSurface : oldSurfaces)
     {
-        if (oldSurface.hwnd == nullptr)
+        if (oldSurface.id == 0)
             continue;
 
         bool found = false;
 
-        for (const auto& newSurface :
-            surfaces_)
+        for (const auto& newSurface : surfaces_)
         {
-            if (
-                newSurface.hwnd ==
-                oldSurface.hwnd)
+            if (newSurface.id == oldSurface.id)
             {
                 found = true;
                 break;
@@ -748,14 +291,12 @@ void SnowSurfaceSystem::DetectSurfaces()
 
         if (!found)
         {
-            Surface released =
-                oldSurface;
-
-            ReleaseSurfaceSnow(
-                released);
+            Surface released = oldSurface;
+            ReleaseSurfaceSnow(released);
         }
     }
 }
+
 
 
 // =====================================================
@@ -799,7 +340,7 @@ void SnowSurfaceSystem::CreateFallingSnow(
     float x,
     float y,
     float amount,
-    HWND sourceSurface)
+    SurfaceId sourceSurface)
 {
     if (
         static_cast<int>(
@@ -858,9 +399,9 @@ void SnowSurfaceSystem::CreateFallingSnow(
     // Give freshly shaken snow enough time to visibly
     // leave the roof before it can land on that same roof.
     snow.sourceIgnoreTimer =
-        (sourceSurface != nullptr)
-            ? 0.35f
-            : 0.0f;
+        (sourceSurface != 0)
+        ? 0.35f
+        : 0.0f;
 
     snow.active = true;
 
@@ -1002,7 +543,7 @@ void SnowSurfaceSystem::ReleaseSurfaceSnow(
                 surface.renderY -
                     amount,
                 amount,
-                surface.hwnd);
+                surface.id);
         }
 
         accumulator += amount;
@@ -1198,7 +739,7 @@ void SnowSurfaceSystem::ShakeSnow(
                                 worldX,
                                 snowTop,
                                 removed,
-                                surface.hwnd);
+                                surface.id);
                         }
 
                         shaken = true;
@@ -1261,8 +802,7 @@ void SnowSurfaceSystem::UpdateFallingSnow(
             // before it is allowed to land there again.
             if (
                 snow.sourceIgnoreTimer > 0.0f &&
-                surface.hwnd ==
-                snow.sourceSurface)
+                surface.id == snow.sourceSurface)
             {
                 continue;
             }

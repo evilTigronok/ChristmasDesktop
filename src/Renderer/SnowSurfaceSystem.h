@@ -1,6 +1,6 @@
 #pragma once
 
-#include <windows.h>
+#include "Platform/ISurfaceProvider.h"
 
 #include <cstdint>
 #include <vector>
@@ -24,6 +24,8 @@ public:
         bool snowEnabled
     );
 
+    void SetSurfaceProvider(ISurfaceProvider* provider);
+
     void Render(
         std::uint8_t* pixels
     );
@@ -31,7 +33,7 @@ public:
 private:
     struct Surface
     {
-        HWND hwnd = nullptr;
+        SurfaceId id = 0;
 
         int left = 0;
         int right = 0;
@@ -60,7 +62,7 @@ private:
 
         // Do not let freshly shaken snow immediately
         // collide with the same surface it came from.
-        HWND sourceSurface = nullptr;
+        SurfaceId sourceSurface = 0;
         float sourceIgnoreTimer = 0.0f;
 
         bool active = false;
@@ -83,7 +85,7 @@ private:
     ) const;
 
     Surface* FindSurface(
-        HWND hwnd
+        Surface* FindSurface(SurfaceId id);
     );
 
     void AddSnow(
@@ -106,7 +108,7 @@ private:
         float x,
         float y,
         float amount = 1.0f,
-        HWND sourceSurface = nullptr
+        SurfaceId sourceSurface = 0
     );
 
     void ReleaseSurfaceSnow(
@@ -137,6 +139,7 @@ private:
 private:
     int width_ = 0;
     int height_ = 0;
+    ISurfaceProvider* surfaceProvider_ = nullptr;
 
     float surfaceDetectionTimer_ = 0.0f;
     float cursorShakeCooldown_ = 0.0f;
