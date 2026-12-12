@@ -50,6 +50,10 @@ namespace
 SnowSurfaceSystem::SnowSurfaceSystem()
 {
 }
+void SnowSurfaceSystem::SetSurfaceProvider(ISurfaceProvider* provider)
+{
+    surfaceProvider_ = provider;
+}
 
 
 // =====================================================
