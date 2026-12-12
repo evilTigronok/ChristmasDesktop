@@ -83,6 +83,10 @@ set(LINUX_SOURCES
 
     src/Platform/LinuxEventPump.h
     src/Platform/LinuxEventPump.cpp
+
+    src/Platform/ISurfaceProvider.h
+    src/Platform/LinuxSurfaceProvider.h
+    src/Platform/LinuxSurfaceProvider.cpp
 )
 
 # =========================================================
