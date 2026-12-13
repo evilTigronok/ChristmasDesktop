@@ -6,6 +6,7 @@
 #include "Platform/LinuxInput.h"
 #include "Platform/LinuxEventPump.h"
 #include "Platform/LinuxSurfaceProvider.h"
+#include "Platform/LinuxControlPanel.h"
 
 #include <iostream>
 
@@ -24,6 +25,17 @@ int main()
         overlay.GetWindow()
     );
 
+    LinuxControlPanel controlPanel;
+
+    if (!controlPanel.Create(overlay.GetDisplay()))
+    {
+        std::cerr << "Failed to create Linux control panel."
+            << std::endl;
+
+        overlay.Destroy();
+        return 1;
+    }
+
     Renderer renderer;
     renderer.SetSurfaceProvider(&surfaceProvider);
 
@@ -37,7 +49,10 @@ int main()
     }
 
     LinuxInput input(overlay.GetDisplay());
-    LinuxEventPump eventPump(overlay.GetDisplay());
+    LinuxEventPump eventPump(
+        overlay.GetDisplay(),
+        &controlPanel
+    );
     RenderLoop renderLoop;
 
     std::cout << "ChristmasDesktop is running." << std::endl;
@@ -53,6 +68,7 @@ int main()
     );
 
     renderer.SaveState();
+    controlPanel.Destroy();
     overlay.Destroy();
 
     std::cout << "ChristmasDesktop stopped." << std::endl;

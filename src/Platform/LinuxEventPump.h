@@ -8,7 +8,10 @@
 class LinuxEventPump : public IEventPump
 {
 public:
-    explicit LinuxEventPump(Display* display);
+    explicit LinuxEventPump(
+        Display* display,
+        LinuxControlPanel* controlPanel = nullptr
+    );
     ~LinuxEventPump() override;
 
     bool ProcessEvents() override;
@@ -20,6 +23,7 @@ private:
     unsigned int quitModifiers_ = ControlMask | Mod1Mask | ShiftMask;
     bool hotkeyRegistered_ = false;
     bool running_ = true;
+    LinuxControlPanel* controlPanel_ = nullptr;
 };
 
 #endif

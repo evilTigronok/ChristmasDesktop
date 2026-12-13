@@ -1,5 +1,5 @@
 #include "LinuxEventPump.h"
-
+#include "LinuxControlPanel.h"
 #ifdef __linux__
 
 #include <X11/keysym.h>
@@ -16,8 +16,11 @@ namespace
     }
 }
 
-LinuxEventPump::LinuxEventPump(Display* display)
-    : display_(display)
+LinuxEventPump::LinuxEventPump(
+    Display* display,
+    LinuxControlPanel* controlPanel)
+    : display_(display),
+    controlPanel_(controlPanel)
 {
     std::signal(SIGINT, HandleSignal);
     std::signal(SIGTERM, HandleSignal);
@@ -77,6 +80,14 @@ bool LinuxEventPump::ProcessEvents()
     {
         XEvent event{};
         XNextEvent(display_, &event);
+
+        if (controlPanel_ != nullptr)
+        {
+            controlPanel_->HandleEvent(event, running_);
+
+            if (!running_)
+                break;
+        }
 
         if (event.type == KeyPress &&
             event.xkey.keycode == quitKeyCode_ &&
