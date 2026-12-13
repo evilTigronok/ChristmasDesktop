@@ -63,6 +63,46 @@ namespace
         return valid;
     }
 
+    bool GetFrameExtents(
+        Display* display,
+        Window window,
+        int& left,
+        int& right,
+        int& top,
+        int& bottom)
+    {
+        left = 0;
+        right = 0;
+        top = 0;
+        bottom = 0;
+
+        const Atom property =
+            XInternAtom(display, "_NET_FRAME_EXTENTS", False);
+
+        if (property == None)
+            return false;
+
+        std::vector<unsigned long> extents;
+
+        if (!GetCardinalProperty(
+            display,
+            window,
+            property,
+            extents))
+        {
+            return false;
+        }
+
+        if (extents.size() < 4)
+            return false;
+
+        left = static_cast<int>(extents[0]);
+        right = static_cast<int>(extents[1]);
+        top = static_cast<int>(extents[2]);
+        bottom = static_cast<int>(extents[3]);
+
+        return true;
+    }
 
     bool GetAtomProperty(
         Display* display,
@@ -391,15 +431,42 @@ void LinuxSurfaceProvider::DetectSurfaces(
             continue;
         }
 
-        const int left = std::max(0, screenX);
-        const int right = std::min(
-            screenWidth - 1,
-            screenX + attributes.width - 1
+        // Read the outer frame extents provided by the window manager.
+        int frameLeft = 0;
+        int frameRight = 0;
+        int frameTop = 0;
+        int frameBottom = 0;
+
+        GetFrameExtents(
+            display_,
+            window,
+            frameLeft,
+            frameRight,
+            frameTop,
+            frameBottom
         );
 
-        const int top = screenY;
+        // Convert client-area coordinates into outer-frame coordinates.
+        const int frameX = screenX - frameLeft;
+        const int frameY = screenY - frameTop;
+
+        const int frameWidth =
+            attributes.width + frameLeft + frameRight;
+
+        const int frameHeight =
+            attributes.height + frameTop + frameBottom;
+
+        const int left = std::max(0, frameX);
+
+        const int right = std::min(
+            screenWidth - 1,
+            frameX + frameWidth - 1
+        );
+
+        const int top = frameY;
 
         if (right - left + 1 < MIN_SURFACE_WIDTH ||
+            frameHeight <= 0 ||
             top < MIN_SURFACE_Y ||
             top >= screenHeight)
         {
@@ -413,7 +480,10 @@ void LinuxSurfaceProvider::DetectSurfaces(
         if (IsWindowType(
             display_,
             window,
-            XInternAtom(display_, "_NET_WM_WINDOW_TYPE_DOCK", False)) &&
+            XInternAtom(
+                display_,
+                "_NET_WM_WINDOW_TYPE_DOCK",
+                False)) &&
             !dock.found)
         {
             continue;
