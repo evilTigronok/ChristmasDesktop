@@ -6,13 +6,15 @@
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 
+class Renderer;
+
 class LinuxControlPanel
 {
 public:
     LinuxControlPanel() = default;
     ~LinuxControlPanel();
 
-    bool Create(Display* display);
+    bool Create(Display* display, Renderer& renderer);
     void Destroy();
 
     void HandleEvent(const XEvent& event, bool& running);
@@ -21,16 +23,25 @@ public:
 
 private:
     void Draw();
+    void DrawToggle(int y, const char* label, bool enabled);
+    void DrawSlider(int y, const char* label, int value,
+        int minimum, int maximum);
+
+    void UpdateSlider(int x);
+    void SaveSettings();
 
     Display* display_ = nullptr;
     Window window_ = 0;
-
     GC graphicsContext_ = nullptr;
+
+    Renderer* renderer_ = nullptr;
 
     Atom wmDeleteWindow_ = None;
 
-    int width_ = 360;
-    int height_ = 220;
+    int width_ = 380;
+    int height_ = 440;
+
+    int activeSlider_ = -1;
 
     bool created_ = false;
 };
