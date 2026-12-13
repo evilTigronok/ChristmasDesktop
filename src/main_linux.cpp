@@ -25,16 +25,7 @@ int main()
         overlay.GetWindow()
     );
 
-    LinuxControlPanel controlPanel;
-
-    if (!controlPanel.Create(overlay.GetDisplay()))
-    {
-        std::cerr << "Failed to create Linux control panel."
-            << std::endl;
-
-        overlay.Destroy();
-        return 1;
-    }
+    
 
     Renderer renderer;
     renderer.SetSurfaceProvider(&surfaceProvider);
@@ -44,6 +35,17 @@ int main()
     if (!renderer.Initialize(overlay.GetWidth(), overlay.GetHeight()))
     {
         std::cerr << "Failed to initialize renderer." << std::endl;
+        overlay.Destroy();
+        return 1;
+    }
+
+    LinuxControlPanel controlPanel;
+
+    if (!controlPanel.Create(overlay.GetDisplay(), renderer))
+    {
+        std::cerr << "Failed to create Linux control panel."
+            << std::endl;
+
         overlay.Destroy();
         return 1;
     }
