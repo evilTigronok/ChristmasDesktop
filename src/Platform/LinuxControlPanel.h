@@ -39,7 +39,7 @@ private:
     Atom wmDeleteWindow_ = None;
 
     int width_ = 380;
-    int height_ = 440;
+    int height_ = 490;
 
     int activeSlider_ = -1;
 

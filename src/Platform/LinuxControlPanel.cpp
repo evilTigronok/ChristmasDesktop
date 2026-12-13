@@ -152,6 +152,18 @@ void LinuxControlPanel::HandleEvent(
 
     else if (y >= 385 && y <= 425)
     {
+        renderer_->BeginGarlandPlacement();
+
+        auto& settings = renderer_->GetSettings();
+        settings.garlandEnabled = true;
+
+        SaveSettings();
+        Draw();
+        return;
+    }
+
+    else if (y >= 435 && y <= 475)
+    {
         renderer_->SaveState();
         running = false;
         return;
@@ -288,6 +300,7 @@ void LinuxControlPanel::Draw()
         settings.characterSpeed, 10, 200
     );
 
+    // Кнопка рисования гирлянды.
     XDrawRectangle(
         display_, window_, graphicsContext_,
         20, 385, 340, 35
@@ -295,7 +308,19 @@ void LinuxControlPanel::Draw()
 
     XDrawString(
         display_, window_, graphicsContext_,
-        160, 408, "EXIT",
+        135, 408, "DRAW GARLAND",
+        12
+    );
+
+    // Кнопка выхода.
+    XDrawRectangle(
+        display_, window_, graphicsContext_,
+        20, 435, 340, 35
+    );
+
+    XDrawString(
+        display_, window_, graphicsContext_,
+        160, 458, "EXIT",
         4
     );
 
