@@ -5,6 +5,8 @@
 #include "IEventPump.h"
 #include <X11/Xlib.h>
 
+class LinuxControlPanel;
+
 class LinuxEventPump : public IEventPump
 {
 public:
