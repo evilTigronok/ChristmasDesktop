@@ -165,6 +165,80 @@ void Renderer::SetCharacterCreated(bool created)
 {
     settings_.characterCreated = created && characterSystem_.HasCharacter();
 }
+#ifdef __linux__
+void Renderer::DrawGarlandCursor(int x, int y)
+{
+    if (pixels_ == nullptr || x < 0 || y < 0)
+        return;
+
+    static constexpr const char* pencil[] =
+    {
+        "............O",
+        "...........OYO",
+        "..........OYYO",
+        ".........OYYO.",
+        "........OYYO..",
+        ".......OYYO...",
+        "......OYYO....",
+        ".....OYYO.....",
+        "....OYYO......",
+        "...OYYO.......",
+        "..OYYO........",
+        ".OYYO.........",
+        "OTTO.........."
+    };
+
+    constexpr int ICON_SIZE = 13;
+
+    const int offsetX = 14;
+    const int offsetY = 4;
+
+    for (int py = 0; py < ICON_SIZE; ++py)
+    {
+        for (int px = 0; px < ICON_SIZE; ++px)
+        {
+            const char pixel = pencil[py][px];
+
+            if (pixel == '.')
+                continue;
+
+            const int screenX = x + offsetX + px;
+            const int screenY = y + offsetY + py;
+
+            if (screenX < 0 || screenY < 0 ||
+                screenX >= width_ || screenY >= height_)
+            {
+                continue;
+            }
+
+            const std::size_t index =
+                (static_cast<std::size_t>(screenY) * width_ +
+                    static_cast<std::size_t>(screenX)) * 4u;
+
+            if (pixel == 'O')
+            {
+                pixels_[index + 0] = 35;
+                pixels_[index + 1] = 35;
+                pixels_[index + 2] = 35;
+            }
+            else if (pixel == 'Y')
+            {
+                pixels_[index + 0] = 30;
+                pixels_[index + 1] = 190;
+                pixels_[index + 2] = 255;
+            }
+            else if (pixel == 'T')
+            {
+                pixels_[index + 0] = 30;
+                pixels_[index + 1] = 30;
+                pixels_[index + 2] = 30;
+            }
+
+            pixels_[index + 3] = 255;
+        }
+    }
+}
+#endif
 
 void Renderer::Render(float deltaTime)
 {
@@ -268,6 +342,12 @@ void Renderer::Render(float deltaTime)
             static_cast<float>(std::clamp(settings_.effectOpacity, 0, 100)) / 100.0f
         );
     }
+#ifdef __linux__
+    if (garlandSystem_.IsPlacementActive())
+    {
+        DrawGarlandCursor(cursorX, cursorY);
+    }
+#endif
 
     const float opacity =
         static_cast<float>(std::clamp(settings_.effectOpacity, 0, 100)) / 100.0f;

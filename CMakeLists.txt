@@ -79,6 +79,8 @@ set(LINUX_SOURCES
     src/Platform/LinuxOverlay.cpp
     src/Platform/LinuxControlPanel.h
     src/Platform/LinuxControlPanel.cpp
+    src/Platform/LinuxCharacterEditor.h
+    src/Platform/LinuxCharacterEditor.cpp
 
     src/Platform/LinuxInput.h
     src/Platform/LinuxInput.cpp

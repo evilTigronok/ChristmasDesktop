@@ -3,6 +3,8 @@
 
 #ifdef __linux__
 
+#include "LinuxCharacterEditor.h"
+
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 
@@ -35,11 +37,12 @@ private:
     GC graphicsContext_ = nullptr;
 
     Renderer* renderer_ = nullptr;
+    LinuxCharacterEditor characterEditor_;
 
     Atom wmDeleteWindow_ = None;
 
     int width_ = 380;
-    int height_ = 490;
+    int height_ = 600;
 
     int activeSlider_ = -1;
 

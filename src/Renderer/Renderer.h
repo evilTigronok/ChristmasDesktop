@@ -63,6 +63,9 @@ public:
     void LoadState();
 
 private:
+    #ifdef __linux__
+        void DrawGarlandCursor(int x, int y);
+    #endif
     int width_ = 0;
     int height_ = 0;
 

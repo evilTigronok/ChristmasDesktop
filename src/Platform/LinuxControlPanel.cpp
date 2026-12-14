@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
+#include <cstdint>
 
 LinuxControlPanel::~LinuxControlPanel()
 {
@@ -67,6 +69,11 @@ bool LinuxControlPanel::Create(Display* display, Renderer& renderer)
         Destroy();
         return false;
     }
+    if (!characterEditor_.Create(display_, renderer))
+    {
+        Destroy();
+        return false;
+    }
 
     XMapRaised(display_, window_);
     XFlush(display_);
@@ -79,7 +86,13 @@ void LinuxControlPanel::HandleEvent(
     const XEvent& event,
     bool& running)
 {
-    if (!created_ || event.xany.window != window_)
+
+    if (!created_)
+        return;
+
+    characterEditor_.HandleEvent(event);
+
+    if (event.xany.window != window_)
         return;
 
     if (event.type == Expose)
@@ -150,11 +163,11 @@ void LinuxControlPanel::HandleEvent(
         return;
     }
 
-    else if (y >= 385 && y <= 425)
+    // Начать рисование гирлянды.
+    else if (y >= 385 && y <= 420)
     {
         renderer_->BeginGarlandPlacement();
 
-        auto& settings = renderer_->GetSettings();
         settings.garlandEnabled = true;
 
         SaveSettings();
@@ -162,14 +175,53 @@ void LinuxControlPanel::HandleEvent(
         return;
     }
 
-    else if (y >= 435 && y <= 475)
+    // Удалить гирлянду.
+    else if (y >= 425 && y <= 460)
+    {
+        settings.garlandEnabled = false;
+
+        renderer_->ClearGarland();
+
+        Draw();
+        return;
+    }
+
+    // Открыть редактор персонажа.
+    else if (y >= 465 && y <= 500)
+    {
+        characterEditor_.Show();
+        return;
+    }
+
+    // Удалить персонажа.
+    else if (y >= 505 && y <= 540)
+    {
+        std::vector<std::uint8_t> emptyPixels(
+            64 * 64 * 4,
+            0
+        );
+
+        settings.characterEnabled = false;
+
+        renderer_->SetCharacterPixels(emptyPixels);
+        renderer_->SetCharacterCreated(false);
+
+        SaveSettings();
+        Draw();
+        return;
+    }
+
+    // Выход.
+    else if (y >= 545 && y <= 580)
     {
         renderer_->SaveState();
         running = false;
         return;
     }
     else
+    {
         return;
+    }
 
     SaveSettings();
     Draw();
@@ -300,7 +352,7 @@ void LinuxControlPanel::Draw()
         settings.characterSpeed, 10, 200
     );
 
-    // Кнопка рисования гирлянды.
+    // Рисование гирлянды.
     XDrawRectangle(
         display_, window_, graphicsContext_,
         20, 385, 340, 35
@@ -308,19 +360,55 @@ void LinuxControlPanel::Draw()
 
     XDrawString(
         display_, window_, graphicsContext_,
-        135, 408, "DRAW GARLAND",
-        12
+        75, 408, "DRAW GARLAND - TRACE PATH",
+        25
     );
 
-    // Кнопка выхода.
+    // Удаление гирлянды.
     XDrawRectangle(
         display_, window_, graphicsContext_,
-        20, 435, 340, 35
+        20, 425, 340, 35
     );
 
     XDrawString(
         display_, window_, graphicsContext_,
-        160, 458, "EXIT",
+        125, 448, "CLEAR GARLAND",
+        13
+    );
+
+    // Редактор персонажа.
+    XDrawRectangle(
+        display_, window_, graphicsContext_,
+        20, 465, 340, 35
+    );
+
+    XDrawString(
+        display_, window_, graphicsContext_,
+        125, 488, "EDIT CHARACTER",
+        14
+    );
+
+    // Удаление персонажа.
+    XDrawRectangle(
+        display_, window_, graphicsContext_,
+        20, 505, 340, 35
+    );
+
+    XDrawString(
+        display_, window_, graphicsContext_,
+        125, 528, "CLEAR CHARACTER",
+        15
+    );
+
+    // Выход.
+    XDrawRectangle(
+        display_, window_, graphicsContext_,
+        20, 545, 340, 35
+    );
+
+    XDrawString(
+        display_, window_, graphicsContext_,
+        160, 568, "EXIT",
         4
     );
 
@@ -381,6 +469,8 @@ Window LinuxControlPanel::GetWindow() const
 
 void LinuxControlPanel::Destroy()
 {
+    characterEditor_.Destroy();
+
     if (display_ != nullptr)
     {
         if (graphicsContext_ != nullptr)
