@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TreeSystem.h"
 #include "SnowSystem.h"
 #include "GarlandSystem.h"
 #include "SnowGroundSystem.h"
@@ -76,6 +77,7 @@ private:
     SnowGroundSystem snowGroundSystem_;
     SnowSurfaceSystem snowSurfaceSystem_;
     CharacterSystem characterSystem_;
+    TreeSystem treeSystem_;
 
     RenderSettings settings_;
 
@@ -89,6 +91,8 @@ private:
 
     int previousCursorX_ = -1;
     int previousCursorY_ = -1;
+    float cursorVelocityX_ = 0.0f;
+    float cursorVelocityY_ = 0.0f;
 
     bool garlandPlacementWasActive_ = false;
 

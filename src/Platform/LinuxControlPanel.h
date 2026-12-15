@@ -36,17 +36,32 @@ private:
     Window window_ = 0;
     GC graphicsContext_ = nullptr;
 
+    Pixmap contentPixmap_ = 0;
+    GC contentGraphicsContext_ = nullptr;
+
     Renderer* renderer_ = nullptr;
     LinuxCharacterEditor characterEditor_;
 
     Atom wmDeleteWindow_ = None;
 
-    int width_ = 380;
-    int height_ = 600;
+    int width_ = 460;
+    int height_ = 700;
 
     int activeSlider_ = -1;
 
     bool created_ = false;
+
+    int scrollOffset_ = 0;
+    int contentHeight_ = 0;
+
+    int scrollBarWidth_ = 12;
+    bool draggingScrollBar_ = false;
+    int scrollDragStartY_ = 0;
+    int scrollDragStartOffset_ = 0;
+
+    void DrawContent();
+    void DrawScrollBar();
+    void HandleScroll(int delta);
 };
 
 #endif

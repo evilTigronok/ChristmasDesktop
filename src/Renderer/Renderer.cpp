@@ -58,6 +58,7 @@ bool Renderer::Initialize(int width, int height)
     snowSurfaceSystem_.Initialize(width_, height_);
     garlandSystem_.Initialize(width_, height_);
     characterSystem_.Initialize(width_, height_);
+    treeSystem_.Initialize(width_, height_);
 
     if (settings_.garlandCreated)
         garlandSystem_.DeserializePath(pendingGarlandPath_);
@@ -252,6 +253,10 @@ void Renderer::Render(float deltaTime)
 
     const int currentSnowAmount =
         std::clamp(settings_.snowAmount, 0, 500);
+    snowSystem_.SetWind(
+    settings_.windDirectionDegrees,
+    settings_.windSpeed
+    );
 
     if (currentSnowAmount != appliedSnowAmount_)
     {
@@ -261,15 +266,27 @@ void Renderer::Render(float deltaTime)
 
     const int cursorX = inputState_.cursorX;
     const int cursorY = inputState_.cursorY;
+
     float cursorSpeed = 0.0f;
+    cursorVelocityX_ = 0.0f;
+    cursorVelocityY_ = 0.0f;
 
     if (cursorX >= 0 && cursorY >= 0 &&
         previousCursorX_ >= 0 && previousCursorY_ >= 0 &&
         deltaTime > 0.0001f)
     {
-        const float dx = static_cast<float>(cursorX - previousCursorX_);
-        const float dy = static_cast<float>(cursorY - previousCursorY_);
-        cursorSpeed = std::sqrt(dx * dx + dy * dy) / deltaTime;
+        const float dx =
+            static_cast<float>(cursorX - previousCursorX_);
+
+        const float dy =
+            static_cast<float>(cursorY - previousCursorY_);
+
+        cursorVelocityX_ = dx / deltaTime;
+        cursorVelocityY_ = dy / deltaTime;
+
+        cursorSpeed = std::sqrt(
+            dx * dx + dy * dy
+        ) / deltaTime;
     }
 
     if (cursorX >= 0 && cursorY >= 0)
@@ -321,6 +338,35 @@ void Renderer::Render(float deltaTime)
         );
         snowSurfaceSystem_.Render(pixels_);
     }
+    if (settings_.treeEnabled)
+        {
+            treeSystem_.Update(
+                deltaTime,
+                cursorX,
+                cursorY,
+                cursorVelocityX_,
+                cursorVelocityY_,
+                width_,
+                height_,
+                settings_.treeXPosition,
+                settings_.treeSizePercent,
+                currentSnowAmount,
+                settings_.snowEnabled
+            );
+
+            treeSystem_.Render(
+                pixels_,
+                width_,
+                height_,
+                static_cast<float>(
+                    std::clamp(settings_.effectOpacity, 0, 100)
+                ) / 100.0f,
+                settings_.treeXPosition,
+                settings_.treeSizePercent,
+                settings_.treeDecorationsEnabled,
+                settings_.treeGarlandEnabled
+            );
+        }
 
     if (settings_.garlandEnabled)
     {

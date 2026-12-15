@@ -28,6 +28,8 @@ set(COMMON_SOURCES
 
     src/Renderer/Renderer.h
     src/Renderer/Renderer.cpp
+    src/Renderer/TreeSystem.h
+    src/Renderer/TreeSystem.cpp
 
     src/Renderer/SnowSystem.h
     src/Renderer/SnowSystem.cpp

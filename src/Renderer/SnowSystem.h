@@ -23,6 +23,7 @@ public:
     void Render(
         std::uint8_t* pixels
     );
+    void SetWind(int directionDegrees, int speedPercent);
 
 private:
     struct SnowParticle
@@ -44,6 +45,9 @@ private:
 
     int width_ = 0;
     int height_ = 0;
+
+    float windDirectionRadians_ = 0.0f;
+    float windSpeedPixelsPerSecond_ = 0.0f;
 
     std::vector<SnowParticle> particles_;
 

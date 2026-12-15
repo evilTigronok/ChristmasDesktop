@@ -1,10 +1,12 @@
 #include "SnowSystem.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace
 {
     constexpr float TWO_PI = 6.28318530718f;
+    constexpr float PI = 3.14159265359f;
 }
 
 SnowSystem::SnowSystem()
@@ -59,18 +61,29 @@ void SnowSystem::SetParticleCount(
         }
     }
 }
+void SnowSystem::SetWind(int directionDegrees, int speedPercent)
+{
+    directionDegrees = std::clamp(directionDegrees, -90, 90);
+    speedPercent = std::clamp(speedPercent, 0, 100);
+
+    windDirectionRadians_ =
+        static_cast<float>(directionDegrees) * PI / 180.0f;
+
+    windSpeedPixelsPerSecond_ =
+        static_cast<float>(speedPercent) * 2.6f;
+}
 
 void SnowSystem::ResetParticle(
     SnowParticle& particle,
     bool randomY)
 {
     /*
-        Простой быстрый генератор
-        псевдослучайных чисел.
+        пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+        пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.
 
-        Нам не нужен std::random_device:
-        система должна быть максимально
-        лёгкой.
+        пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ std::random_device:
+        пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+        пїЅпїЅпїЅпїЅпїЅ.
     */
     randomSeed_ =
         randomSeed_ * 1664525u +
@@ -124,21 +137,21 @@ void SnowSystem::ResetParticle(
     }
 
     /*
-        Скорость падения.
+        пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
     */
     particle.speed =
         35.0f +
         random02 * 65.0f;
 
     /*
-        Размер снежинки.
+        пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
     */
     particle.size =
         1.0f +
         random03 * 3.0f;
 
     /*
-        Горизонтальное движение.
+        пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
     */
     particle.drift =
         8.0f +
@@ -161,18 +174,26 @@ void SnowSystem::Update(
             deltaTime * 1.5f;
 
         /*
-            Небольшое движение
-            влево-вправо.
+            РџРѕСЂС‹РІС‹ РІРµС‚СЂР°.
         */
+        const float gust =
+            0.85f +
+            0.15f * std::sin(particle.phase * 0.45f);
+
+        const float windVelocity =
+            std::sin(windDirectionRadians_) *
+            windSpeedPixelsPerSecond_ *
+            gust;
+
         particle.x +=
-            std::sin(particle.phase) *
-            particle.drift *
+            (std::sin(particle.phase) * particle.drift +
+            windVelocity) *
             deltaTime;
 
         /*
-            Если снежинка ушла
-            за нижнюю границу —
-            возвращаем её наверх.
+            пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
+            пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ
+            пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
         */
         if (
             particle.y >
@@ -185,8 +206,8 @@ void SnowSystem::Update(
         }
 
         /*
-            Если ушла далеко
-            за левый край.
+            пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
+            пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ.
         */
         if (particle.x < -10.0f)
         {
@@ -196,7 +217,7 @@ void SnowSystem::Update(
         }
 
         /*
-            Если ушла за правый край.
+            пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ.
         */
         if (
             particle.x >
@@ -239,7 +260,7 @@ void SnowSystem::Render(
                 ++dx)
             {
                 /*
-                    Круглая снежинка.
+                    пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
                 */
                 if (
                     dx * dx +
@@ -274,8 +295,8 @@ void SnowSystem::Render(
                 /*
                     BGRA.
 
-                    Полностью белая
-                    непрозрачная снежинка.
+                    пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
+                    пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
                 */
                 pixels[index + 0] = 255;
                 pixels[index + 1] = 255;
