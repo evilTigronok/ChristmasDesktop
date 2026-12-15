@@ -18,6 +18,11 @@ public:
         int particleCount
     );
 
+    void SetWind(
+        int directionDegrees,
+        int speedPercent
+    );
+
     void Update(float deltaTime);
 
     void Render(
@@ -48,4 +53,7 @@ private:
     std::vector<SnowParticle> particles_;
 
     unsigned int randomSeed_ = 123456789u;
+
+    float windDirectionRadians_ = 0.0f;
+    float windSpeedPixelsPerSecond_ = 0.0f;
 };

@@ -4,6 +4,8 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <iterator>
 #include <iostream>
 #include <cstdint>
 #include <cstring>
@@ -67,19 +69,20 @@ bool WindowsOverlay::Create()
         GetSystemMetrics(SM_CYSCREEN);
 
     /*
-        Здесь WS_EX_LAYERED нужен специально.
+        Р—РґРµСЃСЊ WS_EX_LAYERED РЅСѓР¶РµРЅ СЃРїРµС†РёР°Р»СЊРЅРѕ.
 
-        В отличие от предыдущего варианта
-        мы НЕ создаём WGL/OpenGL-контекст
-        непосредственно на этом HWND.
+        Р’ РѕС‚Р»РёС‡РёРµ РѕС‚ РїСЂРµРґС‹РґСѓС‰РµРіРѕ РІР°СЂРёР°РЅС‚Р°
+        РјС‹ РќР• СЃРѕР·РґР°С‘Рј WGL/OpenGL-РєРѕРЅС‚РµРєСЃС‚
+        РЅРµРїРѕСЃСЂРµРґСЃС‚РІРµРЅРЅРѕ РЅР° СЌС‚РѕРј HWND.
 
-        Содержимое передаётся через
+        РЎРѕРґРµСЂР¶РёРјРѕРµ РїРµСЂРµРґР°С‘С‚СЃСЏ С‡РµСЂРµР·
         UpdateLayeredWindow().
     */
     hwnd_ = CreateWindowExW(
         WS_EX_LAYERED |
         WS_EX_TOOLWINDOW |
-        WS_EX_NOACTIVATE,
+        WS_EX_NOACTIVATE |
+        WS_EX_TRANSPARENT,
 
         className,
         L"Christmas Desktop",
@@ -94,7 +97,7 @@ bool WindowsOverlay::Create()
         nullptr,
         nullptr,
         instance_,
-        nullptr
+        this
     );
 
     if (hwnd_ == nullptr)
@@ -107,8 +110,10 @@ bool WindowsOverlay::Create()
         return false;
     }
 
+    CreatePencilCursor();
+
     /*
-        Создаём совместимый DC.
+        РЎРѕР·РґР°С‘Рј СЃРѕРІРјРµСЃС‚РёРјС‹Р№ DC.
     */
     HDC screenDC =
         GetDC(nullptr);
@@ -142,13 +147,13 @@ bool WindowsOverlay::Create()
     }
 
     /*
-        Создаём 32-bit DIB.
+        РЎРѕР·РґР°С‘Рј 32-bit DIB.
 
-        Формат:
+        Р¤РѕСЂРјР°С‚:
             BGRA
 
-        Альфа-канал используется Windows
-        для per-pixel transparency.
+        РђР»СЊС„Р°-РєР°РЅР°Р» РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ Windows
+        РґР»СЏ per-pixel transparency.
     */
 
     BITMAPINFO bitmapInfo{};
@@ -160,7 +165,7 @@ bool WindowsOverlay::Create()
         width_;
 
     /*
-        Отрицательная высота означает
+        РћС‚СЂРёС†Р°С‚РµР»СЊРЅР°СЏ РІС‹СЃРѕС‚Р° РѕР·РЅР°С‡Р°РµС‚
         top-down bitmap.
     */
     bitmapInfo.bmiHeader.biHeight =
@@ -204,11 +209,11 @@ bool WindowsOverlay::Create()
             );
 
     /*
-        Полностью очищаем bitmap.
+        РџРѕР»РЅРѕСЃС‚СЊСЋ РѕС‡РёС‰Р°РµРј bitmap.
 
         BGRA = 0,0,0,0
-        означает:
-        полностью прозрачный пиксель.
+        РѕР·РЅР°С‡Р°РµС‚:
+        РїРѕР»РЅРѕСЃС‚СЊСЋ РїСЂРѕР·СЂР°С‡РЅС‹Р№ РїРёРєСЃРµР»СЊ.
     */
     ZeroMemory(
         bitmapBits_,
@@ -218,8 +223,8 @@ bool WindowsOverlay::Create()
     );
 
     /*
-        Первоначально передаём
-        полностью прозрачный слой Windows.
+        РџРµСЂРІРѕРЅР°С‡Р°Р»СЊРЅРѕ РїРµСЂРµРґР°С‘Рј
+        РїРѕР»РЅРѕСЃС‚СЊСЋ РїСЂРѕР·СЂР°С‡РЅС‹Р№ СЃР»РѕР№ Windows.
     */
     if (!UpdateLayeredBitmap())
     {
@@ -228,7 +233,7 @@ bool WindowsOverlay::Create()
     }
 
     /*
-        TOPMOST, но без активации.
+        TOPMOST, РЅРѕ Р±РµР· Р°РєС‚РёРІР°С†РёРё.
     */
     SetWindowPos(
         hwnd_,
@@ -360,9 +365,20 @@ void WindowsOverlay::Render(const void* pixels)
         size
     );
 
+    if (interactionCapture_)
+    {
+        auto* bytes = static_cast<std::uint8_t*>(bitmapBits_);
+        const std::size_t pixelCount = size / 4u;
+        for (std::size_t i = 0; i < pixelCount; ++i)
+        {
+            if (bytes[i * 4u + 3u] == 0)
+                bytes[i * 4u + 3u] = 1;
+        }
+    }
+
     UpdateLayeredBitmap();
 
-    // Поддерживаем overlay выше обычных окон.
+    // РџРѕРґРґРµСЂР¶РёРІР°РµРј overlay РІС‹С€Рµ РѕР±С‹С‡РЅС‹С… РѕРєРѕРЅ.
     SetWindowPos(
         hwnd_,
         HWND_TOPMOST,
@@ -377,8 +393,74 @@ void WindowsOverlay::Render(const void* pixels)
     );
 }
 
+void WindowsOverlay::SetInteractionCapture(bool active)
+{
+    if (hwnd_ == nullptr || interactionCapture_ == active)
+        return;
+
+    interactionCapture_ = active;
+    LONG_PTR exStyle = GetWindowLongPtrW(hwnd_, GWL_EXSTYLE);
+    if (active)
+        exStyle &= ~static_cast<LONG_PTR>(WS_EX_TRANSPARENT);
+    else
+        exStyle |= WS_EX_TRANSPARENT;
+
+    SetWindowLongPtrW(hwnd_, GWL_EXSTYLE, exStyle);
+    SetWindowPos(
+        hwnd_, HWND_TOPMOST, 0, 0, width_, height_,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED
+    );
+
+    if (!active)
+        SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)));
+}
+
+bool WindowsOverlay::CreatePencilCursor()
+{
+    constexpr int N = 32;
+    BYTE andMask[N * N / 8];
+    BYTE xorMask[N * N / 8];
+    std::fill(std::begin(andMask), std::end(andMask), 0xFF);
+    std::fill(std::begin(xorMask), std::end(xorMask), 0x00);
+
+    auto pixel = [&](int x, int y, bool white)
+    {
+        if (x < 0 || y < 0 || x >= N || y >= N) return;
+        const int index = y * 4 + x / 8;
+        const BYTE bit = static_cast<BYTE>(0x80u >> (x % 8));
+        andMask[index] &= static_cast<BYTE>(~bit);
+        if (white) xorMask[index] |= bit;
+    };
+
+    for (int step = 0; step < 25; ++step)
+    {
+        const int x = 4 + step;
+        const int y = 27 - step;
+        for (int w = -2; w <= 2; ++w)
+        {
+            pixel(x + w, y, w == -2 || w == 2);
+            pixel(x, y + w, w == -2 || w == 2);
+        }
+    }
+    for (int i = 0; i < 4; ++i)
+    {
+        pixel(2 + i, 29 - i, false);
+        pixel(27 + i, 4 - i, true);
+    }
+
+    pencilCursor_ = CreateCursor(instance_, 3, 28, N, N, andMask, xorMask);
+    return pencilCursor_ != nullptr;
+}
+
 void WindowsOverlay::Destroy()
 {
+    interactionCapture_ = false;
+    if (pencilCursor_ != nullptr)
+    {
+        DestroyCursor(pencilCursor_);
+        pencilCursor_ = nullptr;
+    }
+
     if (bitmap_ != nullptr)
     {
         if (memoryDC_ != nullptr)
@@ -423,68 +505,49 @@ HWND WindowsOverlay::GetHandle() const
 }
 
 LRESULT CALLBACK
-WindowsOverlay::WindowProc(
-    HWND hwnd,
-    UINT message,
-    WPARAM wParam,
-    LPARAM lParam)
+WindowsOverlay::WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
+    auto* self = reinterpret_cast<WindowsOverlay*>(
+        GetWindowLongPtrW(hwnd, GWLP_USERDATA)
+    );
+
+    if (message == WM_NCCREATE)
+    {
+        const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lParam);
+        self = static_cast<WindowsOverlay*>(create->lpCreateParams);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+    }
+
     switch (message)
     {
     case WM_MOUSEACTIVATE:
-
-        /*
-            Никогда не активируем overlay.
-        */
         return MA_NOACTIVATE;
-
     case WM_NCHITTEST:
-
-        /*
-            Важно:
-
-            Layered window с alpha=0
-            уже пропускает мышь.
-
-            Дополнительно возвращаем
-            HTTRANSPARENT.
-        */
-        return HTTRANSPARENT;
-
+        return self != nullptr && self->interactionCapture_ ? HTCLIENT : HTTRANSPARENT;
+    case WM_SETCURSOR:
+        if (self != nullptr && self->interactionCapture_ && LOWORD(lParam) == HTCLIENT)
+        {
+            SetCursor(self->pencilCursor_ != nullptr
+                ? self->pencilCursor_
+                : LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)));
+            return TRUE;
+        }
+        break;
     case WM_ERASEBKGND:
-
         return 1;
-
     case WM_PAINT:
     {
         PAINTSTRUCT ps{};
-
-        BeginPaint(
-            hwnd,
-            &ps
-        );
-
-        EndPaint(
-            hwnd,
-            &ps
-        );
-
+        BeginPaint(hwnd, &ps);
+        EndPaint(hwnd, &ps);
         return 0;
     }
-
     case WM_DESTROY:
-
         return 0;
     }
 
-    return DefWindowProcW(
-        hwnd,
-        message,
-        wParam,
-        lParam
-    );
+    return DefWindowProcW(hwnd, message, wParam, lParam);
 }
-
 
 int WindowsOverlay::GetWidth() const
 {

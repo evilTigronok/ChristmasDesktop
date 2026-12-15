@@ -43,6 +43,9 @@ set(COMMON_SOURCES
 
     src/Renderer/CharacterSystem.h
     src/Renderer/CharacterSystem.cpp
+
+    src/Renderer/TreeSystem.h
+    src/Renderer/TreeSystem.cpp
 )
 
 # =========================================================

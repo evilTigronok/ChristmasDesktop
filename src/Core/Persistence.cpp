@@ -14,7 +14,7 @@
 namespace
 {
     constexpr std::uint32_t MAGIC = 0x31434453u; // SDC1
-    constexpr std::uint32_t VERSION = 1u;
+    constexpr std::uint32_t VERSION = 4u;
 
     template<typename T>
     bool WriteValue(std::ofstream& file, const T& value)
@@ -195,7 +195,14 @@ bool Persistence::Save(const PersistedState& state)
         !WriteValue(file, s.garlandCreated) ||
         !WriteValue(file, s.characterEnabled) ||
         !WriteValue(file, s.characterCreated) ||
-        !WriteValue(file, s.characterSpeed))
+        !WriteValue(file, s.characterSpeed) ||
+        !WriteValue(file, s.windDirectionDegrees) ||
+        !WriteValue(file, s.windSpeed) ||
+        !WriteValue(file, s.treeEnabled) ||
+        !WriteValue(file, s.treeXPosition) ||
+        !WriteValue(file, s.treeSizePercent) ||
+        !WriteValue(file, s.treeDecorationsEnabled) ||
+        !WriteValue(file, s.treeGarlandEnabled))
     {
         return false;
     }
@@ -257,10 +264,20 @@ bool Persistence::Load(PersistedState& state)
         return false;
     }
 
-    if (magic != MAGIC || version != VERSION)
+    // Versions 1 and 2 remain readable; tree settings were added in v3.
+    if (magic != MAGIC || version < 1u || version > VERSION)
         return false;
 
     auto& s = state.settings;
+
+    // Version 1 had no wind fields; keep their neutral defaults.
+    s.windDirectionDegrees = 0;
+    s.windSpeed = 0;
+    s.treeEnabled = true;
+    s.treeXPosition = 100;
+    s.treeSizePercent = 100;
+    s.treeDecorationsEnabled = true;
+    s.treeGarlandEnabled = true;
 
     if (!ReadValue(file, s.snowAmount) ||
         !ReadValue(file, s.effectOpacity) ||
@@ -277,6 +294,34 @@ bool Persistence::Load(PersistedState& state)
         return false;
     }
 
+    if (version >= 2u)
+    {
+        if (!ReadValue(file, s.windDirectionDegrees) ||
+            !ReadValue(file, s.windSpeed))
+        {
+            return false;
+        }
+    }
+
+    if (version >= 3u)
+    {
+        if (!ReadValue(file, s.treeEnabled) ||
+            !ReadValue(file, s.treeXPosition))
+        {
+            return false;
+        }
+    }
+
+    if (version >= 4u)
+    {
+        if (!ReadValue(file, s.treeSizePercent) ||
+            !ReadValue(file, s.treeDecorationsEnabled) ||
+            !ReadValue(file, s.treeGarlandEnabled))
+        {
+            return false;
+        }
+    }
+
     if (!ReadVector(file, state.garlandPath, 8u * 1024u * 1024u) ||
         !ReadVector(file, state.characterPixels, 64u * 64u * 4u))
     {
@@ -288,6 +333,10 @@ bool Persistence::Load(PersistedState& state)
     s.garlandMode = std::clamp(s.garlandMode, 0, 6);
     s.garlandPalette = std::clamp(s.garlandPalette, 0, 5);
     s.characterSpeed = std::clamp(s.characterSpeed, 10, 300);
+    s.windDirectionDegrees = std::clamp(s.windDirectionDegrees, -90, 90);
+    s.windSpeed = std::clamp(s.windSpeed, 0, 100);
+    s.treeXPosition = std::clamp(s.treeXPosition, 0, 100);
+    s.treeSizePercent = std::clamp(s.treeSizePercent, 50, 150);
 
     return true;
 }

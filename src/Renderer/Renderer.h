@@ -5,6 +5,7 @@
 #include "SnowGroundSystem.h"
 #include "SnowSurfaceSystem.h"
 #include "CharacterSystem.h"
+#include "TreeSystem.h"
 
 #include "../Core/Settings.h"
 #include "../Core/InputState.h"
@@ -71,6 +72,7 @@ private:
     SnowGroundSystem snowGroundSystem_;
     SnowSurfaceSystem snowSurfaceSystem_;
     CharacterSystem characterSystem_;
+    TreeSystem treeSystem_;
 
     RenderSettings settings_;
 

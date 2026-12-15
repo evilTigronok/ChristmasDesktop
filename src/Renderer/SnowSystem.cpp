@@ -1,10 +1,12 @@
 #include "SnowSystem.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace
 {
     constexpr float TWO_PI = 6.28318530718f;
+    constexpr float PI = 3.14159265359f;
 }
 
 SnowSystem::SnowSystem()
@@ -58,6 +60,21 @@ void SnowSystem::SetParticleCount(
             );
         }
     }
+}
+
+void SnowSystem::SetWind(
+    int directionDegrees,
+    int speedPercent)
+{
+    directionDegrees = std::clamp(directionDegrees, -90, 90);
+    speedPercent = std::clamp(speedPercent, 0, 100);
+
+    windDirectionRadians_ =
+        static_cast<float>(directionDegrees) * PI / 180.0f;
+
+    // 100% wind produces up to 260 pixels/second of horizontal drift.
+    windSpeedPixelsPerSecond_ =
+        static_cast<float>(speedPercent) * 2.6f;
 }
 
 void SnowSystem::ResetParticle(
@@ -164,9 +181,18 @@ void SnowSystem::Update(
             Небольшое движение
             влево-вправо.
         */
+        const float gust =
+            0.85f +
+            0.15f * std::sin(particle.phase * 0.45f);
+
+        const float windVelocity =
+            std::sin(windDirectionRadians_) *
+            windSpeedPixelsPerSecond_ *
+            gust;
+
         particle.x +=
-            std::sin(particle.phase) *
-            particle.drift *
+            (std::sin(particle.phase) * particle.drift +
+             windVelocity) *
             deltaTime;
 
         /*

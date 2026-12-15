@@ -35,6 +35,9 @@ void RenderLoop::Run(
 
         renderer.Render(clampedDeltaTime);
 
+        overlay.SetInteractionCapture(
+            renderer.IsGarlandPlacementActive()
+        );
         overlay.Render(renderer.GetPixels());
 
         std::this_thread::sleep_for(

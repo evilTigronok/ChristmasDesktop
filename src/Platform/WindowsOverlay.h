@@ -20,6 +20,7 @@ public:
     void Destroy() override;
 
     void Render(const void* pixels) override;
+    void SetInteractionCapture(bool active) override;
 
     HWND GetHandle() const;
 
@@ -35,6 +36,7 @@ private:
     );
 
     bool UpdateLayeredBitmap();
+    bool CreatePencilCursor();
 
 private:
     HWND hwnd_ = nullptr;
@@ -45,6 +47,8 @@ private:
     HBITMAP oldBitmap_ = nullptr;
 
     void* bitmapBits_ = nullptr;
+    HCURSOR pencilCursor_ = nullptr;
+    bool interactionCapture_ = false;
 
     int width_ = 0;
     int height_ = 0;
